@@ -15,8 +15,32 @@
   H.sample = (arr, n) => H.shuffle(arr).slice(0, n);
   H.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   H.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-  const nf = new Intl.NumberFormat('es-ES');
+
+  /* ---------------------------------------------------------------- idioma */
+  const I18N = window.HSK_I18N || { langs: { es: { name: 'Español', locale: 'es-ES', zh: '西' } }, lang: 'es', detected: 'es', locale: 'es-ES', dict: {} };
+  H.lang = I18N.lang;
+  H.locale = I18N.locale;
+  H.LANGS = I18N.langs;
+  H.detectedLang = I18N.detected;
+  /** Traduce un texto. La clave es el texto en español; {nombre} se sustituye por params.nombre. */
+  H.t = (key, params) => {
+    let s = I18N.dict[key];
+    if (s == null || s === '') s = key;
+    if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (params[k] != null ? params[k] : m));
+    return s;
+  };
+  /** Singular o plural según n ({n} ya formateado). */
+  H.tn = (n, one, other, params) => {
+    const single = H.lang === 'fr' ? Math.abs(n) < 2 : n === 1;
+    return H.t(single ? one : other, Object.assign({ n: H.fmt(n) }, params));
+  };
+  const nf = new Intl.NumberFormat(H.locale);
   H.fmt = (n) => nf.format(Math.round(n || 0));
+  /** Número con decimales en el formato del idioma (1,5 / 1.5). */
+  H.dec = (n, digits = 1, minDigits = 0) => new Intl.NumberFormat(H.locale, { maximumFractionDigits: digits, minimumFractionDigits: minDigits }).format(n || 0);
+  H.date = (d, opts) => new Date(d).toLocaleDateString(H.locale, opts);
+  H.time = (d, opts) => new Date(d).toLocaleTimeString(H.locale, opts);
+  H.cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   H.pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   H.norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   H.isHan = (ch) => /[㐀-鿿豈-﫿]/.test(ch);
@@ -38,18 +62,18 @@
     const a = new Date(); a.setHours(0, 0, 0, 0);
     const b = new Date(ts); b.setHours(0, 0, 0, 0);
     const d = Math.round((b - a) / 86400000);
-    if (d < 0) return 'pendiente';
-    if (d === 0) return ts <= Date.now() ? 'ahora' : 'hoy';
-    if (d === 1) return 'mañana';
-    if (d < 31) return 'en ' + d + ' días';
-    if (d < 365) return 'en ' + Math.round(d / 30) + ' meses';
-    return 'en ' + (d / 365).toFixed(1).replace('.', ',') + ' años';
+    if (d < 0) return H.t('pendiente');
+    if (d === 0) return ts <= Date.now() ? H.t('ahora') : H.t('hoy');
+    if (d === 1) return H.t('mañana');
+    if (d < 31) return H.t('en {n} días', { n: d });
+    if (d < 365) return H.t('en {n} meses', { n: Math.round(d / 30) });
+    return H.t('en {n} años', { n: H.dec(d / 365, 1) });
   };
   H.ivlText = (days) => {
     if (days < 1) { const m = Math.round(days * 1440); return m < 60 ? (m <= 1 ? '<1 min' : m + ' min') : Math.round(m / 60) + ' h'; }
-    if (days < 31) return Math.round(days) + ' d';
-    if (days < 365) return (days / 30).toFixed(1).replace('.0', '').replace('.', ',') + ' m';
-    return (days / 365).toFixed(1).replace('.', ',') + ' a';
+    if (days < 31) return Math.round(days) + ' ' + H.t('d');
+    if (days < 365) return H.dec(days / 30, 1) + ' ' + H.t('m');
+    return H.dec(days / 365, 1) + ' ' + H.t('a');
   };
 
   /* --------------------------------------------------------------- pinyin */
@@ -129,23 +153,26 @@
 
   /* ---------------------------------------------------------------- datos */
   H.POS = {
-    n: 'sustantivo', v: 'verbo', adj: 'adjetivo', adv: 'adverbio', pron: 'pronombre', num: 'numeral', mw: 'clasificador',
-    prep: 'preposición', conj: 'conjunción', part: 'partícula', int: 'interjección', phr: 'locución', expr: 'expresión',
-    suf: 'sufijo', pre: 'prefijo', ono: 'onomatopeya', otr: 'otro'
+    n: H.t('sustantivo'), v: H.t('verbo'), adj: H.t('adjetivo'), adv: H.t('adverbio'), pron: H.t('pronombre'), num: H.t('numeral'), mw: H.t('clasificador'),
+    prep: H.t('preposición'), conj: H.t('conjunción'), part: H.t('partícula'), int: H.t('interjección'), phr: H.t('locución'), expr: H.t('expresión'),
+    suf: H.t('sufijo'), pre: H.t('prefijo'), ono: H.t('onomatopeya'), otr: H.t('otro')
   };
   H.LEVELS = [1, 2, 3, 4, 5, 6];
 
+  // Significados en el idioma de la interfaz (js/lang/xx.vocab.js). Si falta alguno, se usa el español.
+  const MEANINGS = new Map(I18N.meanings || []);
   H.words = (window.HSK_VOCAB || []).map(([id, lv, hz, py, pos, es]) => {
     const syl = H.splitPinyin(py);
     const plain = H.stripTones(py.split('/')[0]).toLowerCase().replace(/ü/g, 'v');
+    const m = MEANINGS.get(id) || es;
     return {
-      id, lv, hz, py, es,
+      id, lv, hz, py, es, m,
       pos: pos ? pos.split(',') : [],
       syl,
       tones: syl.map(H.toneOf),
       plain: plain.replace(/[\s'’\-·]/g, ''),
       num: syl.map((s) => H.stripTones(s).toLowerCase().replace(/ü/g, 'v') + H.toneOf(s)).join(''),
-      esN: H.norm(es)
+      mN: H.norm(m)
     };
   });
   H.byId = new Map(H.words.map((w) => [w.id, w]));
@@ -191,16 +218,39 @@
   });
   H.charMeaning = (c) => {
     const single = H.words.filter((w) => w.hz === c);
-    if (single.length) return single.map((w) => w.es).join(' · ');
+    if (single.length) return single.map((w) => w.m).join(' · ');
     return '';
   };
+
+  // Gramática: sustituye títulos, explicaciones y traducciones por las del idioma (js/lang/xx.grammar.js).
+  (function () {
+    const tr = I18N.grammar;
+    if (!tr) return;
+    (window.HSK_GRAMMAR || []).forEach((g) => {
+      const x = tr[g.id];
+      if (!x) return;
+      ['zh', 'title', 'sum', 'exp', 'tip'].forEach((k) => { if (x[k] != null) g[k] = x[k]; });
+      if (Array.isArray(x.st) && x.st.length === g.st.length) g.st = x.st;
+      if (Array.isArray(x.ex)) g.ex.forEach((e, i) => { if (x.ex[i]) e[2] = x.ex[i]; });
+      // Cada ejercicio traducido es un texto (el significado) o {q, es} si el enunciado lleva una pista en español.
+      if (Array.isArray(x.qz)) g.qz.forEach((q, i) => {
+        const y = x.qz[i];
+        if (!y) return;
+        if (typeof y === 'string') { q.es = y; return; }
+        if (y.q) q.q = y.q;
+        if (y.es) q.es = y.es;
+      });
+    });
+  })();
 
   /* --------------------------------------------------------------- estado */
   const KEY = 'hskstudio.v1';
   H.DEFAULT_SETTINGS = {
     theme: 'auto', dailyGoal: 40, newPerDay: 10, levels: [1], cardMode: 'hz', studyType: 'srs',
-    showPinyinFront: false, toneColors: true, hanziFont: 'kai', ttsRate: 0.8, voice: '', autoplay: true
+    showPinyinFront: false, toneColors: true, hanziFont: 'kai', ttsRate: 0.8, voice: '', autoplay: true,
+    lang: '' // '' = idioma del sistema
   };
+  H.firstRun = (() => { try { return !localStorage.getItem(KEY); } catch (e) { return false; } })();
   function freshState() {
     return { v: 1, created: Date.now(), settings: Object.assign({}, H.DEFAULT_SETTINGS), cards: {}, log: {}, grammar: {}, hanzi: {}, tones: {}, quizHist: [] };
   }
@@ -222,7 +272,7 @@
   H.state = loadState();
   H.saveNow = () => {
     try { localStorage.setItem(KEY, JSON.stringify(H.state)); }
-    catch (e) { H.toast('No se pudo guardar el progreso (almacenamiento lleno o bloqueado).', 'bad'); }
+    catch (e) { H.toast(H.t('No se pudo guardar el progreso (almacenamiento lleno o bloqueado).'), 'bad'); }
   };
   const writeLater = H.debounce(H.saveNow, 250);
   // Cada cambio lleva marca de tiempo (savedAt): la sincronización usa la más reciente.
@@ -235,6 +285,15 @@
   H.replaceState = (s) => { H.state = H.normalize(s); H.stamp(); H.saveNow(); };
   // Sustituye el progreso con el de la nube sin marcarlo como cambio local.
   H.adoptState = (s, savedAt) => { H.state = H.normalize(s); H.state.savedAt = savedAt; H.saveNow(); };
+  /** Idioma que corresponde a los ajustes actuales ('' = el del sistema). */
+  H.wantedLang = () => { const l = H.state.settings.lang; return H.LANGS[l] ? l : H.detectedLang; };
+  /** Si el progreso cargado (nube, importación, borrado) pide otro idioma, recarga la página. */
+  H.reloadIfLangChanged = () => { if (H.wantedLang() !== H.lang) { H.saveNow(); location.reload(); return true; } return false; };
+  H.setLang = (code) => {
+    H.state.settings.lang = H.LANGS[code] ? code : '';
+    H.save(); H.saveNow();
+    if (!H.reloadIfLangChanged()) H.refresh();
+  };
 
   /* ------------------------------------------------------- registro diario */
   H.todayLog = (key = H.dayKey()) => {
@@ -276,7 +335,7 @@
     if (c.i < 21) return 'young';
     return 'mastered';
   };
-  H.STATUS_LABEL = { new: 'Nueva', learning: 'Aprendiendo', young: 'En repaso', mastered: 'Dominada' };
+  H.STATUS_LABEL = { new: H.t('Nueva'), learning: H.t('Aprendiendo'), young: H.t('En repaso'), mastered: H.t('Dominada') };
   H.isLearned = (id) => { const s = H.status(id); return s === 'young' || s === 'mastered'; };
   H.isDue = (c, until = H.endOfToday()) => !!(c && c.n && !c.k && c.d <= until);
 
@@ -391,6 +450,8 @@
     const numbered = /[1-5]/.test(q);
     const toned = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(q);
     const qToned = q.toLowerCase().replace(/[\s'’\-]/g, '');
+    // coincidencia al principio de una palabra del significado (en cualquier idioma)
+    const wordStart = new RegExp('(^|[^a-z0-9ñßæœ])' + qn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const scored = [];
     pool.forEach((w) => {
       let s = 0;
@@ -401,18 +462,17 @@
         if (wp === qq) s = 100; else if (wp.startsWith(qq)) s = 70 - Math.min(20, wp.length - qq.length); else if (qq.length > 2 && wp.includes(qq)) s = 35;
       }
       if (qn.length >= 2) {
-        const re = new RegExp('(^|[^a-zñ])' + qn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-        if (w.esN === qn) s = Math.max(s, 95);
-        else if (re.test(w.esN)) s = Math.max(s, w.esN.startsWith(qn) ? 80 : 60);
-        else if (w.esN.includes(qn)) s = Math.max(s, 30);
+        if (w.mN === qn) s = Math.max(s, 95);
+        else if (wordStart.test(w.mN)) s = Math.max(s, w.mN.startsWith(qn) ? 80 : 60);
+        else if (w.mN.includes(qn)) s = Math.max(s, 30);
       }
       if (s > 0) scored.push([s, w]);
     });
     return scored.sort((a, b) => b[0] - a[0] || a[1].lv - b[1].lv || a[1].id - b[1].id).map((x) => x[1]);
   };
-  const firstGloss = (w) => H.norm(w.es.split(';')[0].replace(/\(.*?\)/g, '').trim());
-  /** Distractores plausibles para preguntas de opción múltiple. */
-  H.distractors = (w, n = 3, key = 'es') => {
+  const firstGloss = (w) => H.norm(w.m.split(';')[0].replace(/\(.*?\)/g, '').trim());
+  /** Distractores plausibles para preguntas de opción múltiple. key: 'm' (significado), 'hz' o 'py'. */
+  H.distractors = (w, n = 3, key = 'm') => {
     const pos = w.pos[0];
     const fg = firstGloss(w);
     const near = H.words.filter((x) => x.id !== w.id && Math.abs(x.lv - w.lv) <= 1);
@@ -500,7 +560,8 @@
     trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>'
   };
   H.icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${H.icons[name] || ''}</svg>`;
 
@@ -526,13 +587,13 @@
     return list.find((v) => /xiaoxiao|natural|online|google/i.test(v.name)) || list[0];
   };
   H.speak = (text, opts = {}) => {
-    if (!H.tts.supported) { if (!H.tts.warned) { H.toast('Tu navegador no admite síntesis de voz.', 'bad'); H.tts.warned = true; } return; }
+    if (!H.tts.supported) { if (!H.tts.warned) { H.toast(H.t('Tu navegador no admite síntesis de voz.'), 'bad'); H.tts.warned = true; } return; }
     const synth = window.speechSynthesis;
     if (!H.tts.voices.length) loadVoices();
     const v = H.pickVoice();
     if (!v && !H.tts.warned) {
       H.tts.warned = true;
-      H.toast('No se encontró una voz china en el sistema. Usa Edge o Chrome, o instala la voz «Chino (simplificado)» en Windows.', 'warn', 7000);
+      H.toast(H.t('No se encontró una voz china en el sistema. Usa Edge o Chrome, o instala la voz «Chino (simplificado)» en Windows.'), 'warn', 7000);
     }
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -543,8 +604,10 @@
     if (opts.onend) u.onend = opts.onend;
     setTimeout(() => synth.speak(u), 30);
   };
-  H.audioBtn = (text, opts = {}) =>
-    `<button type="button" class="audio-btn ${opts.cls || ''}" data-say="${H.esc(text)}" ${opts.slow ? 'data-slow="1"' : ''} aria-label="${opts.slow ? 'Escuchar despacio' : 'Escuchar'}" title="${opts.slow ? 'Escuchar despacio' : 'Escuchar'}">${H.icon(opts.slow ? 'snail' : 'sound')}</button>`;
+  H.audioBtn = (text, opts = {}) => {
+    const label = opts.slow ? H.t('Escuchar despacio') : H.t('Escuchar');
+    return `<button type="button" class="audio-btn ${opts.cls || ''}" data-say="${H.esc(text)}" ${opts.slow ? 'data-slow="1"' : ''} aria-label="${label}" title="${label}">${H.icon(opts.slow ? 'snail' : 'sound')}</button>`;
+  };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-say]');
     if (!b) return;
@@ -570,7 +633,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'modal-backdrop';
     wrap.innerHTML = `<div class="modal ${opts.wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true" ${opts.title ? `aria-label="${H.esc(opts.title)}"` : ''}>
-      <button type="button" class="modal-close" aria-label="Cerrar">${H.icon('x')}</button><div class="modal-body"></div></div>`;
+      <button type="button" class="modal-close" aria-label="${H.t('Cerrar')}">${H.icon('x')}</button><div class="modal-body"></div></div>`;
     const body = wrap.querySelector('.modal-body');
     if (typeof content === 'string') body.innerHTML = content; else body.appendChild(content);
     const prevFocus = document.activeElement;
@@ -591,9 +654,9 @@
     setTimeout(() => { const f = wrap.querySelector('.modal-close'); if (f) f.focus(); }, 30);
     return { el: body, close };
   };
-  H.confirm = (msg, okText = 'Aceptar', danger = false) => new Promise((resolve) => {
+  H.confirm = (msg, okText, danger = false) => new Promise((resolve) => {
     let done = false;
-    const m = H.modal(`<div class="confirm"><p>${msg}</p><div class="row end gap"><button class="btn btn-ghost" data-a="no">Cancelar</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-a="yes">${H.esc(okText)}</button></div></div>`,
+    const m = H.modal(`<div class="confirm"><p>${msg}</p><div class="row end gap"><button class="btn btn-ghost" data-a="no">${H.t('Cancelar')}</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-a="yes">${H.esc(okText || H.t('Aceptar'))}</button></div></div>`,
       { onClose: () => { if (!done) resolve(false); } });
     m.el.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; done = true; resolve(b.dataset.a === 'yes'); m.close(); });
   });
@@ -617,29 +680,29 @@
           <div class="wd-hz ${H.hzFontClass()}" lang="zh-CN">${H.hanziHTML(w)}</div>
           <div class="wd-main">
             <div class="wd-py">${H.pinyinHTML(w)} ${H.audioBtn(w.hz)} ${H.audioBtn(w.hz, { slow: true })}</div>
-            <div class="wd-es">${H.esc(w.es)}</div>
-            <div class="wd-tags">${H.levelBadge(w.lv)}<span class="tag">${H.esc(H.posText(w))}</span><span class="tag muted">Nº ${w.id} del programa oficial</span></div>
+            <div class="wd-es">${H.esc(w.m)}</div>
+            <div class="wd-tags">${H.levelBadge(w.lv)}<span class="tag">${H.esc(H.posText(w))}</span><span class="tag muted">${H.t('Nº {n} del programa oficial', { n: w.id })}</span></div>
           </div>
         </div>
-        ${chars.length ? `<div class="wd-sec"><h4>Caracteres</h4><div class="wd-chars">${Array.from(w.hz).map((ch, i) => H.isHan(ch) ? `
-          <a class="char-chip" href="#/hanzi/${encodeURIComponent(ch)}" title="Practicar la escritura de ${ch}">
+        ${chars.length ? `<div class="wd-sec"><h4>${H.t('Caracteres')}</h4><div class="wd-chars">${Array.from(w.hz).map((ch, i) => H.isHan(ch) ? `
+          <a class="char-chip" href="#/hanzi/${encodeURIComponent(ch)}" title="${H.t('Practicar la escritura de {c}', { c: ch })}">
             <span class="cc-hz ${H.hzFontClass()} ${H.state.settings.toneColors ? H.toneClass(H.toneOf(sy[i] || '')) : ''}" lang="zh-CN">${ch}</span>
             <span class="cc-py">${H.esc(sy[i] === 'r' ? 'r' : sy[i] || '')}</span>
             <span class="cc-mean">${H.esc((H.charMeaning(ch).split(';')[0] || '').slice(0, 28))}</span>
             <span class="cc-lv">HSK ${(H.charInfo.get(ch) || {}).lv || '–'} · ${H.icon('brush')}</span></a>` : '').join('')}</div></div>` : ''}
-        ${related.length ? `<div class="wd-sec"><h4>Palabras relacionadas <small>(${related.length})</small></h4><div class="wd-related">${related.slice(0, 14).map((r) => `
-          <button type="button" class="rel-chip" data-word="${r.id}"><b lang="zh-CN">${H.esc(r.hz)}</b><span>${H.esc(r.py)}</span><em>${H.esc(r.es.split(';')[0])}</em><small>HSK ${r.lv}</small></button>`).join('')}</div></div>` : ''}
-        <div class="wd-sec"><h4>Tu progreso</h4>
+        ${related.length ? `<div class="wd-sec"><h4>${H.t('Palabras relacionadas')} <small>(${related.length})</small></h4><div class="wd-related">${related.slice(0, 14).map((r) => `
+          <button type="button" class="rel-chip" data-word="${r.id}"><b lang="zh-CN">${H.esc(r.hz)}</b><span>${H.esc(r.py)}</span><em>${H.esc(r.m.split(';')[0])}</em><small>HSK ${r.lv}</small></button>`).join('')}</div></div>` : ''}
+        <div class="wd-sec"><h4>${H.t('Tu progreso')}</h4>
           <div class="wd-progress">
             <div>${H.statusBadge(w.id)}</div>
-            <div><small>Respuestas</small><b>${tot ? H.pct(c.ok, tot) + ' % aciertos' : '—'}</b><small>${tot ? `${c.ok || 0} bien · ${c.ko || 0} mal` : 'Aún sin practicar'}</small></div>
-            <div><small>Próximo repaso</small><b>${c && c.n && !c.k ? H.relDays(c.d) : '—'}</b><small>${c && c.i >= 1 ? 'Intervalo ' + H.ivlText(c.i) : ''}</small></div>
-            <div><small>Fallos tras aprender</small><b>${c ? c.l || 0 : 0}</b><small>${c && c.r ? c.r + ' repasos' : ''}</small></div>
+            <div><small>${H.t('Respuestas')}</small><b>${tot ? H.t('{p} % aciertos', { p: H.pct(c.ok, tot) }) : '—'}</b><small>${tot ? H.t('{ok} bien · {ko} mal', { ok: c.ok || 0, ko: c.ko || 0 }) : H.t('Aún sin practicar')}</small></div>
+            <div><small>${H.t('Próximo repaso')}</small><b>${c && c.n && !c.k ? H.relDays(c.d) : '—'}</b><small>${c && c.i >= 1 ? H.t('Intervalo {i}', { i: H.ivlText(c.i) }) : ''}</small></div>
+            <div><small>${H.t('Fallos tras aprender')}</small><b>${c ? c.l || 0 : 0}</b><small>${c && c.r ? H.tn(c.r, '{n} repaso', '{n} repasos') : ''}</small></div>
           </div>
           <div class="row gap wrap wd-actions">
-            ${st === 'mastered' && c && c.k ? `<button class="btn btn-ghost btn-sm" data-act="unknown">Quitar «ya la sé»</button>` : `<button class="btn btn-ghost btn-sm" data-act="known">${H.icon('check')} Ya la sé</button>`}
-            ${c ? `<button class="btn btn-ghost btn-sm" data-act="reset">${H.icon('refresh')} Reiniciar progreso</button>` : ''}
-            <button class="btn btn-ghost btn-sm" data-act="drill">${H.icon('cards')} Practicar en tarjetas</button>
+            ${st === 'mastered' && c && c.k ? `<button class="btn btn-ghost btn-sm" data-act="unknown">${H.t('Quitar «ya la sé»')}</button>` : `<button class="btn btn-ghost btn-sm" data-act="known">${H.icon('check')} ${H.t('Ya la sé')}</button>`}
+            ${c ? `<button class="btn btn-ghost btn-sm" data-act="reset">${H.icon('refresh')} ${H.t('Reiniciar progreso')}</button>` : ''}
+            <button class="btn btn-ghost btn-sm" data-act="drill">${H.icon('cards')} ${H.t('Practicar en tarjetas')}</button>
           </div>
         </div>
       </div>`;
@@ -651,17 +714,17 @@
       const a = e.target.closest('[data-act]');
       if (!a) return;
       const act = a.dataset.act;
-      if (act === 'known') { H.setKnown(w.id, true); H.toast('Marcada como conocida.', 'good'); }
+      if (act === 'known') { H.setKnown(w.id, true); H.toast(H.t('Marcada como conocida.'), 'good'); }
       if (act === 'unknown') { H.setKnown(w.id, false); }
-      if (act === 'reset') { H.resetCard(w.id); H.toast('Progreso reiniciado.'); }
-      if (act === 'drill') { m.close(); H.startCustomSession([w.id].concat(related.slice(0, 9).map((r) => r.id)), 'Palabra y relacionadas'); return; }
+      if (act === 'reset') { H.resetCard(w.id); H.toast(H.t('Progreso reiniciado.')); }
+      if (act === 'drill') { m.close(); H.startCustomSession([w.id].concat(related.slice(0, 9).map((r) => r.id)), H.t('Palabra y relacionadas')); return; }
       m.close();
       setTimeout(() => { H.showWord(w.id); H.refresh(); }, 170);
     });
   };
   /** Abre una sesión de tarjetas en modo libre con una lista de ids. */
   H.startCustomSession = (ids, label) => {
-    H.pendingSession = { ids: ids.slice(), label: label || 'Selección' };
+    H.pendingSession = { ids: ids.slice(), label: label || H.t('Selección') };
     if (location.hash === '#/tarjetas') H.refresh(); else location.hash = '#/tarjetas';
   };
 
@@ -715,7 +778,7 @@
     document.title = current.title + ' · HSK Studio';
     H.$$('#nav a').forEach((a) => { const on = a.dataset.route === name; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     try { current.render(el, parts.slice(1)); }
-    catch (e) { console.error(e); el.innerHTML = `<div class="card empty"><h3>Algo ha fallado</h3><p>${H.esc(e.message)}</p></div>`; }
+    catch (e) { console.error(e); el.innerHTML = `<div class="card empty"><h3>${H.t('Algo ha fallado')}</h3><p>${H.esc(e.message)}</p></div>`; }
     H.updateChrome();
   };
   H.refresh = () => H.route();
@@ -731,20 +794,20 @@
   /* --------------------------------------------------- piezas comunes UI */
   H.levelSeg = (selected, opts = {}) => {
     const multi = !!opts.multi;
-    const all = opts.all ? `<button type="button" class="seg-btn ${selected === 0 || (Array.isArray(selected) && !selected.length) ? 'on' : ''}" data-lv="0">Todos</button>` : '';
+    const all = opts.all ? `<button type="button" class="seg-btn ${selected === 0 || (Array.isArray(selected) && !selected.length) ? 'on' : ''}" data-lv="0">${H.t('Todos')}</button>` : '';
     const isOn = (l) => (Array.isArray(selected) ? selected.includes(l) : selected === l);
-    return `<div class="seg level-seg ${multi ? 'multi' : ''}" role="group" aria-label="Nivel HSK">${all}${H.LEVELS.map((l) => `<button type="button" class="seg-btn lvb${l} ${isOn(l) ? 'on' : ''}" data-lv="${l}" aria-pressed="${isOn(l)}">HSK ${l}</button>`).join('')}</div>`;
+    return `<div class="seg level-seg ${multi ? 'multi' : ''}" role="group" aria-label="${H.t('Nivel HSK')}">${all}${H.LEVELS.map((l) => `<button type="button" class="seg-btn lvb${l} ${isOn(l) ? 'on' : ''}" data-lv="${l}" aria-pressed="${isOn(l)}">HSK ${l}</button>`).join('')}</div>`;
   };
   H.segBar = (st, total, cls = '') => {
-    const parts = [['mastered', 'Dominadas'], ['young', 'En repaso'], ['learning', 'Aprendiendo']];
-    return `<div class="segbar ${cls}" role="img" aria-label="${parts.map(([k, l]) => `${l}: ${st[k]}`).join(', ')}, nuevas: ${st.new}">${parts.map(([k, l]) => st[k] ? `<span class="sb-${k}" style="width:${(st[k] / total) * 100}%" data-tip="<b>${l}</b><br>${H.fmt(st[k])} palabras · ${H.pct(st[k], total)} %"></span>` : '').join('')}</div>`;
+    const parts = [['mastered', H.t('Dominadas')], ['young', H.t('En repaso')], ['learning', H.t('Aprendiendo')]];
+    return `<div class="segbar ${cls}" role="img" aria-label="${parts.map(([k, l]) => `${l}: ${st[k]}`).join(', ')}, ${H.t('nuevas')}: ${st.new}">${parts.map(([k, l]) => st[k] ? `<span class="sb-${k}" style="width:${(st[k] / total) * 100}%" data-tip="<b>${l}</b><br>${H.tn(st[k], '{n} palabra', '{n} palabras')} · ${H.pct(st[k], total)} %"></span>` : '').join('')}</div>`;
   };
   H.updateChrome = () => {
     const due = H.dueList().length;
     const b = document.getElementById('due-badge');
     if (b) { b.textContent = due > 99 ? '99+' : due; b.hidden = !due; }
     const s = document.getElementById('streak-chip');
-    if (s) { const n = H.streak(); s.innerHTML = `${H.icon('flame')}<b>${n}</b><span>${n === 1 ? 'día' : 'días'}</span>`; s.classList.toggle('on', n > 0); }
+    if (s) { const n = H.streak(); s.innerHTML = `${H.icon('flame')}<b>${n}</b><span>${H.tn(n, 'día', 'días')}</span>`; s.classList.toggle('on', n > 0); }
   };
 
   /* ---------------------------------------------------------------- tema */

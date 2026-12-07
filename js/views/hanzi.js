@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const H = window.H;
+  const t = H.t;
   const CDN = 'https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.2/dist/hanzi-writer.min.js';
   let hwPromise = null;
   let root = null;
@@ -11,15 +12,18 @@
   let outlineOn = true;
   const cur = { lv: 1, ch: '' };
 
+  const guideLabel = (on) => t('Guía: {v}', { v: on ? t('sí') : t('no') });
+  const errorsText = (n) => H.tn(n, '{n} error', '{n} errores');
+
   function loadHW() {
     if (window.HanziWriter) return Promise.resolve(true);
     if (hwPromise) return hwPromise;
     hwPromise = new Promise((resolve) => {
       const s = document.createElement('script');
       s.src = CDN; s.async = true;
-      const t = setTimeout(() => resolve(!!window.HanziWriter), 12000);
-      s.onload = () => { clearTimeout(t); resolve(!!window.HanziWriter); };
-      s.onerror = () => { clearTimeout(t); hwPromise = null; s.remove(); resolve(false); };
+      const tm = setTimeout(() => resolve(!!window.HanziWriter), 12000);
+      s.onload = () => { clearTimeout(tm); resolve(!!window.HanziWriter); };
+      s.onerror = () => { clearTimeout(tm); hwPromise = null; s.remove(); resolve(false); };
       document.head.appendChild(s);
     });
     return hwPromise;
@@ -45,7 +49,9 @@
     const m = H.$('#h-meta', root);
     if (!m) return;
     const r = H.state.hanzi[cur.ch];
-    m.innerHTML = `<span>Trazos: <b>${strokes || '—'}</b></span><span>Completado: <b>${r ? r.n : 0}</b> ${r && r.n === 1 ? 'vez' : 'veces'}</span><span>Mejor resultado: <b>${r && r.best != null ? (r.best === 0 ? 'sin errores' : r.best + (r.best === 1 ? ' error' : ' errores')) : '—'}</b></span>`;
+    const n = r ? r.n : 0;
+    const best = r && r.best != null ? (r.best === 0 ? t('sin errores') : errorsText(r.best)) : '—';
+    m.innerHTML = `<span>${t('Trazos:')} <b>${strokes || '—'}</b></span><span>${t('Completado:')} <b>${H.tn(n, '{n} vez', '{n} veces')}</b></span><span>${t('Mejor resultado:')} <b>${best}</b></span>`;
   }
   function setButtons(enabled) {
     H.$$('[data-act="animate"],[data-act="quiz"],[data-act="dict"],[data-act="outline"],[data-act="reset"]', root).forEach((b) => (b.disabled = !enabled));
@@ -58,8 +64,8 @@
     box.innerHTML = `<div class="writer-fallback ${H.hzFontClass()}" lang="zh-CN">${H.esc(ch)}</div>`;
     setButtons(false);
     feedback(why === 'lib'
-      ? `${H.icon('info')} El animador de trazos (Hanzi Writer) necesita conexión a internet. Se muestra el carácter de referencia.`
-      : `${H.icon('info')} No hay datos de trazos para este carácter. Se muestra el carácter de referencia.`, '');
+      ? `${H.icon('info')} ${t('El animador de trazos (Hanzi Writer) necesita conexión a internet. Se muestra el carácter de referencia.')}`
+      : `${H.icon('info')} ${t('No hay datos de trazos para este carácter. Se muestra el carácter de referencia.')}`, '');
   }
 
   function setupWriter(ch) {
@@ -69,7 +75,7 @@
     if (!box) return;
     box.innerHTML = '';
     setButtons(false);
-    feedback('Cargando trazos…', '');
+    feedback(t('Cargando trazos…'), '');
     meta();
     loadHW().then((ok) => {
       if (my !== token || !H.$('#writer', root)) return;
@@ -86,8 +92,8 @@
             if (my !== token) return;
             strokes = data && data.strokes ? data.strokes.length : 0;
             setButtons(true); meta();
-            const ob = H.$('[data-act="outline"]', root); if (ob) ob.textContent = 'Guía: sí';
-            feedback('Pulsa <b>Ver orden de trazos</b> para ver la animación o <b>Practicar</b> para escribirlo tú.', '');
+            const ob = H.$('[data-act="outline"]', root); if (ob) ob.textContent = guideLabel(true);
+            feedback(t('Pulsa <b>Ver orden de trazos</b> para ver la animación o <b>Practicar</b> para escribirlo tú.'), '');
           },
           onLoadCharDataError: () => { if (my === token) fallback(ch, 'data'); }
         });
@@ -102,15 +108,15 @@
     writer.hideCharacter();
     if (guided) writer.showOutline(); else writer.hideOutline();
     outlineOn = guided;
-    const ob = H.$('[data-act="outline"]', root); if (ob) ob.textContent = 'Guía: ' + (guided ? 'sí' : 'no');
+    const ob = H.$('[data-act="outline"]', root); if (ob) ob.textContent = guideLabel(guided);
     rec(ch).a++; H.save();
     const hint = guided ? 2 : 3;
-    feedback(guided ? 'Dibuja los trazos en orden sobre la guía, con el ratón o el dedo.' : 'Escríbelo de memoria. Si fallas 3 veces un trazo, verás una pista.', '');
+    feedback(guided ? t('Dibuja los trazos en orden sobre la guía, con el ratón o el dedo.') : t('Escríbelo de memoria. Si fallas 3 veces un trazo, verás una pista.'), '');
     writer.quiz({
       showHintAfterMisses: hint,
       highlightOnComplete: true,
-      onCorrectStroke: (d) => feedback(`${H.icon('check')} Trazo ${d.strokeNum + 1} de ${d.strokeNum + 1 + d.strokesRemaining}`, 'good'),
-      onMistake: (d) => feedback(`${H.icon('x')} Ese no es el trazo ${d.strokeNum + 1}${d.mistakesOnStroke >= hint ? ': fíjate en la pista' : ''}. Errores: ${d.totalMistakes}`, 'bad'),
+      onCorrectStroke: (d) => feedback(`${H.icon('check')} ${t('Trazo {i} de {n}', { i: d.strokeNum + 1, n: d.strokeNum + 1 + d.strokesRemaining })}`, 'good'),
+      onMistake: (d) => feedback(`${H.icon('x')} ${d.mistakesOnStroke >= hint ? t('Ese no es el trazo {i}: fíjate en la pista.', { i: d.strokeNum + 1 }) : t('Ese no es el trazo {i}.', { i: d.strokeNum + 1 })} ${t('Errores: {n}', { n: d.totalMistakes })}`, 'bad'),
       onComplete: (s) => {
         if (cur.ch !== ch) return;
         const r = rec(ch);
@@ -118,7 +124,7 @@
         r.best = r.best == null ? s.totalMistakes : Math.min(r.best, s.totalMistakes);
         H.logAdd('w');
         H.updateChrome();
-        feedback(`${H.icon('check')} ¡Completado ${s.totalMistakes ? 'con ' + s.totalMistakes + (s.totalMistakes === 1 ? ' error' : ' errores') : 'sin errores'}! Pulsa <b>Siguiente</b> o repítelo.`, 'good');
+        feedback(`${H.icon('check')} ${s.totalMistakes ? t('¡Completado con {e}!', { e: errorsText(s.totalMistakes) }) : t('¡Completado sin errores!')} ${t('Pulsa <b>Siguiente</b> o repítelo.')}`, 'good');
         meta();
         const cell = H.$(`.hz-cell[data-c="${ch}"]`, root);
         if (cell) { cell.classList.remove('tried'); cell.classList.add('done'); }
@@ -136,7 +142,7 @@
   function drawGrid() {
     const g = H.$('#h-grid', root);
     const list = H.charsByLevel[cur.lv] || [];
-    H.$('#h-count', root).textContent = `${list.length} caracteres nuevos en HSK ${cur.lv}`;
+    H.$('#h-count', root).textContent = t('{n} caracteres nuevos en HSK {lv}', { n: list.length, lv: cur.lv });
     g.innerHTML = list.map((c) => `<button type="button" class="hz-cell ${cellState(c)} ${c === cur.ch ? 'on' : ''}" data-c="${c}" lang="zh-CN" title="${H.esc((H.charInfo.get(c).py || []).join(', '))}">${c}</button>`).join('');
     const on = H.$('.hz-cell.on', g);
     if (on) scrollCell(on);
@@ -151,12 +157,12 @@
     H.$('#h-head', root).innerHTML = `
       <div>
         <div class="py">${py} ${H.audioBtn(ch)}</div>
-        <div class="mean">${mean ? H.esc(mean) : words.length ? 'Aparece en ' + words.slice(0, 3).map((w) => `${H.esc(w.hz)} (${H.esc(w.es.split(';')[0])})`).join(', ') : 'Carácter fuera del vocabulario HSK 1–6.'}</div>
+        <div class="mean">${mean ? H.esc(mean) : words.length ? t('Aparece en {list}', { list: words.slice(0, 3).map((w) => `${H.esc(w.hz)} (${H.esc(w.m.split(';')[0])})`).join(', ') }) : t('Carácter fuera del vocabulario HSK 1–6.')}</div>
       </div>
-      <div>${info ? H.levelBadge(info.lv) : '<span class="tag muted">Fuera de la lista</span>'}</div>`;
+      <div>${info ? H.levelBadge(info.lv) : `<span class="tag muted">${t('Fuera de la lista')}</span>`}</div>`;
     H.$('#h-words', root).innerHTML = words.length
-      ? words.slice(0, 16).map((w) => `<button type="button" class="rel-chip" data-word="${w.id}"><b lang="zh-CN">${H.esc(w.hz)}</b><span>${H.esc(w.py)}</span><em>${H.esc(w.es.split(';')[0])}</em><small>HSK ${w.lv}</small></button>`).join('') + (words.length > 16 ? `<span class="tag muted">+${words.length - 16} más</span>` : '')
-      : '<p class="muted">Este carácter no aparece en el vocabulario oficial.</p>';
+      ? words.slice(0, 16).map((w) => `<button type="button" class="rel-chip" data-word="${w.id}"><b lang="zh-CN">${H.esc(w.hz)}</b><span>${H.esc(w.py)}</span><em>${H.esc(w.m.split(';')[0])}</em><small>HSK ${w.lv}</small></button>`).join('') + (words.length > 16 ? `<span class="tag muted">${t('+{n} más', { n: words.length - 16 })}</span>` : '')
+      : `<p class="muted">${t('Este carácter no aparece en el vocabulario oficial.')}</p>`;
   }
 
   function select(ch, opts = {}) {
@@ -180,7 +186,7 @@
   }
 
   H.view('hanzi', {
-    title: 'Escritura de hanzi',
+    title: t('Escritura de hanzi'),
     render(el, args) {
       root = el;
       const want = args && args[0] ? Array.from(args[0]).find(H.isHan) : '';
@@ -189,9 +195,9 @@
       el.innerHTML = `
         <div class="hanzi-layout">
           <aside class="card hz-list">
-            <div class="search-box">${H.icon('search')}<input class="input" id="h-q" type="search" placeholder="Escribe o pega un carácter (p. ej. 爱)" aria-label="Buscar carácter"></div>
+            <div class="search-box">${H.icon('search')}<input class="input" id="h-q" type="search" placeholder="${H.esc(t('Escribe o pega un carácter (p. ej. 爱)'))}" aria-label="${t('Buscar carácter')}"></div>
             <div id="h-lv">${H.levelSeg(cur.lv)}</div>
-            <div class="row between"><small class="muted" id="h-count"></small><small class="muted">Verde: completado</small></div>
+            <div class="row between"><small class="muted" id="h-count"></small><small class="muted">${t('Verde: completado')}</small></div>
             <div class="hz-grid" id="h-grid"></div>
           </aside>
           <section class="hz-stage">
@@ -200,21 +206,21 @@
               <div class="writer-area mt">
                 <div class="writer-box">
                   <svg class="grid-bg" viewBox="0 0 320 320" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="0" x2="320" y2="320"/><line x1="320" y1="0" x2="0" y2="320"/><line x1="160" y1="0" x2="160" y2="320"/><line x1="0" y1="160" x2="320" y2="160"/></svg>
-                  <div id="writer" aria-label="Zona de escritura"></div>
+                  <div id="writer" aria-label="${t('Zona de escritura')}"></div>
                 </div>
                 <div class="hz-controls">
-                  <button type="button" class="btn btn-primary" data-act="animate">${H.icon('play')} Ver orden de trazos</button>
-                  <button type="button" class="btn btn-soft" data-act="quiz">${H.icon('brush')} Practicar con guía</button>
-                  <button type="button" class="btn btn-ghost" data-act="dict">${H.icon('eye')} De memoria (sin guía)</button>
-                  <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" data-act="outline">Guía: sí</button><button type="button" class="btn btn-ghost btn-sm" data-act="reset">${H.icon('refresh')} Reiniciar</button></div>
-                  <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" data-act="prev">${H.icon('back')} Anterior</button><button type="button" class="btn btn-ghost btn-sm" data-act="next">Siguiente ${H.icon('arrow')}</button></div>
+                  <button type="button" class="btn btn-primary" data-act="animate">${H.icon('play')} ${t('Ver orden de trazos')}</button>
+                  <button type="button" class="btn btn-soft" data-act="quiz">${H.icon('brush')} ${t('Practicar con guía')}</button>
+                  <button type="button" class="btn btn-ghost" data-act="dict">${H.icon('eye')} ${t('De memoria (sin guía)')}</button>
+                  <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" data-act="outline">${guideLabel(true)}</button><button type="button" class="btn btn-ghost btn-sm" data-act="reset">${H.icon('refresh')} ${t('Reiniciar')}</button></div>
+                  <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" data-act="prev">${H.icon('back')} ${t('Anterior')}</button><button type="button" class="btn btn-ghost btn-sm" data-act="next">${t('Siguiente')} ${H.icon('arrow')}</button></div>
                   <div class="hz-feedback" id="h-fb" aria-live="polite"></div>
                   <div class="hz-meta" id="h-meta"></div>
                 </div>
               </div>
             </div>
-            <div class="card"><h4>Palabras con este carácter</h4><div class="wd-related mt-s" id="h-words"></div></div>
-            <p class="muted"><small>Datos de trazos: proyecto abierto Make Me a Hanzi, a través de la librería Hanzi Writer (requiere conexión a internet). Atajos: <kbd>←</kbd> <kbd>→</kbd> cambiar carácter · <kbd>A</kbd> animar · <kbd>Q</kbd> practicar.</small></p>
+            <div class="card"><h4>${t('Palabras con este carácter')}</h4><div class="wd-related mt-s" id="h-words"></div></div>
+            <p class="muted"><small>${t('Datos de trazos: proyecto abierto Make Me a Hanzi, a través de la librería Hanzi Writer (requiere conexión a internet).')} ${t('Atajos:')} <kbd>←</kbd> <kbd>→</kbd> ${t('cambiar carácter')} · <kbd>A</kbd> ${t('animar')} · <kbd>Q</kbd> ${t('practicar')}.</small></p>
           </section>
         </div>`;
       drawGrid();
@@ -240,13 +246,13 @@
         if (!writer) return;
         if (act === 'animate') {
           try { writer.cancelQuiz(); } catch (er) { /* nada */ }
-          feedback('Observa el orden de los trazos…', '');
-          writer.animateCharacter({ onComplete: () => feedback('Ahora prueba a escribirlo tú: <b>Practicar con guía</b>.', '') });
+          feedback(t('Observa el orden de los trazos…'), '');
+          writer.animateCharacter({ onComplete: () => feedback(t('Ahora prueba a escribirlo tú: <b>Practicar con guía</b>.'), '') });
         }
         if (act === 'quiz') startQuiz(true);
         if (act === 'dict') startQuiz(false);
-        if (act === 'outline') { outlineOn = !outlineOn; if (outlineOn) writer.showOutline(); else writer.hideOutline(); a.textContent = 'Guía: ' + (outlineOn ? 'sí' : 'no'); }
-        if (act === 'reset') { try { writer.cancelQuiz(); } catch (er) { /* nada */ } writer.showCharacter(); writer.showOutline(); outlineOn = true; H.$('[data-act="outline"]', el).textContent = 'Guía: sí'; feedback('Listo para empezar de nuevo.', ''); }
+        if (act === 'outline') { outlineOn = !outlineOn; if (outlineOn) writer.showOutline(); else writer.hideOutline(); a.textContent = guideLabel(outlineOn); }
+        if (act === 'reset') { try { writer.cancelQuiz(); } catch (er) { /* nada */ } writer.showCharacter(); writer.showOutline(); outlineOn = true; H.$('[data-act="outline"]', el).textContent = guideLabel(true); feedback(t('Listo para empezar de nuevo.'), ''); }
       });
 
       H.onKey((e) => {

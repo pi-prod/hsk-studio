@@ -18,7 +18,10 @@
       <nav class="nav" id="nav"></nav>
       <div class="sidebar-foot">
         <div class="streak-chip" id="streak-chip" title="Racha de días seguidos estudiando"></div>
-        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Cambiar tema claro/oscuro"></button>
+        <div class="row gap-xs">
+          <button class="icon-btn lang-btn" id="lang-toggle" type="button" aria-label="Idioma · Language"></button>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Cambiar tema claro/oscuro"></button>
+        </div>
       </div>
     </aside>
 
@@ -44,8 +47,9 @@
   <div id="toast-root" aria-live="polite"></div>
   <div id="viz-tooltip" class="viz-tooltip" role="tooltip" hidden></div>
 
-  <noscript><p style="padding:2rem;font-family:sans-serif">Esta aplicación necesita JavaScript activado.</p></noscript>
+  <noscript><p style="padding:2rem;font-family:sans-serif">Esta aplicación necesita JavaScript activado. · This app needs JavaScript enabled.</p></noscript>
 
+  <script src="js/i18n.js"></script>
   <script src="js/data/vocab.js"></script>
   <script src="js/data/grammar.js"></script>
   <script src="js/core.js"></script>

@@ -2,18 +2,21 @@
 (function () {
   'use strict';
   const H = window.H;
+  const t = H.t;
   let root = null;
   let sess = null;
   let opt = { src: 'random', size: 20 };
 
+  // El modo 'es' es «significado → hanzi» en el idioma de la interfaz (la clave se conserva por compatibilidad).
+  const LANG = H.LANGS[H.lang] || { name: 'Español', zh: '西' };
   const MODES = {
-    hz: ['汉', 'Hanzi → significado', 'Ves el carácter y recuerdas su pinyin y significado.'],
-    es: ['西', 'Español → hanzi', 'Ves el significado y recuerdas cómo se dice y escribe.'],
-    audio: ['听', 'Audio → significado', 'Escuchas la palabra y la reconoces.'],
-    py: ['拼', 'Pinyin → hanzi', 'Ves el pinyin y recuerdas el carácter.']
+    hz: ['汉', t('Hanzi → significado'), t('Ves el carácter y recuerdas su pinyin y significado.')],
+    es: [LANG.zh, LANG.name + ' → hanzi', t('Ves el significado y recuerdas cómo se dice y escribe.')],
+    audio: ['听', t('Audio → significado'), t('Escuchas la palabra y la reconoces.')],
+    py: ['拼', t('Pinyin → hanzi'), t('Ves el pinyin y recuerdas el carácter.')]
   };
-  const SOURCES = { random: 'Al azar', hard: 'Las más falladas', learning: 'En aprendizaje', learned: 'Ya aprendidas' };
-  const RATE = ['Otra vez', 'Difícil', 'Bien', 'Fácil'];
+  const SOURCES = { random: t('Al azar'), hard: t('Las más falladas'), learning: t('En aprendizaje'), learned: t('Ya aprendidas') };
+  const RATE = [t('Otra vez'), t('Difícil'), t('Bien'), t('Fácil')];
 
   /* ------------------------------------------------------------ setup */
   function drawSetup() {
@@ -25,49 +28,49 @@
     root.innerHTML = `
       <div class="setup-grid">
         <section class="card">
-          <div class="card-head"><div><h3>Nueva sesión</h3><div class="sub">Elige cómo quieres estudiar</div></div></div>
-          <div class="opt-group"><span class="label">Tipo de estudio</span>
+          <div class="card-head"><div><h3>${t('Nueva sesión')}</h3><div class="sub">${t('Elige cómo quieres estudiar')}</div></div></div>
+          <div class="opt-group"><span class="label">${t('Tipo de estudio')}</span>
             <div class="mode-cards" data-group="type">
-              <button type="button" class="mode-card ${!free ? 'on' : ''}" data-v="srs"><span class="mc-ic">记</span><b>Repetición espaciada</b><span>Repasos programados y palabras nuevas. Recomendado a diario.</span></button>
-              <button type="button" class="mode-card ${free ? 'on' : ''}" data-v="free"><span class="mc-ic">练</span><b>Práctica libre</b><span>Repasa lo que quieras sin alterar la programación.</span></button>
+              <button type="button" class="mode-card ${!free ? 'on' : ''}" data-v="srs"><span class="mc-ic">记</span><b>${t('Repetición espaciada')}</b><span>${t('Repasos programados y palabras nuevas. Recomendado a diario.')}</span></button>
+              <button type="button" class="mode-card ${free ? 'on' : ''}" data-v="free"><span class="mc-ic">练</span><b>${t('Práctica libre')}</b><span>${t('Repasa lo que quieras sin alterar la programación.')}</span></button>
             </div>
           </div>
-          <div class="opt-group"><span class="label">Niveles</span>
+          <div class="opt-group"><span class="label">${t('Niveles')}</span>
             <div id="c-lv">${H.levelSeg(S.levels, { multi: true })}</div>
-            <div class="help">${free ? 'Las palabras se eligen de los niveles marcados.' : 'Las palabras nuevas se toman de los niveles marcados, en el orden del programa oficial. Los repasos pendientes incluyen todos los niveles.'}</div>
+            <div class="help">${free ? t('Las palabras se eligen de los niveles marcados.') : t('Las palabras nuevas se toman de los niveles marcados, en el orden del programa oficial. Los repasos pendientes incluyen todos los niveles.')}</div>
           </div>
-          <div class="opt-group"><span class="label">Anverso de la tarjeta</span>
+          <div class="opt-group"><span class="label">${t('Anverso de la tarjeta')}</span>
             <div class="mode-cards" data-group="mode">
               ${Object.keys(MODES).map((k) => `<button type="button" class="mode-card ${S.cardMode === k ? 'on' : ''}" data-v="${k}"><span class="mc-ic">${MODES[k][0]}</span><b>${MODES[k][1]}</b><span>${MODES[k][2]}</span></button>`).join('')}
             </div>
           </div>
-          ${free ? `<div class="opt-group"><span class="label">Qué palabras</span>
+          ${free ? `<div class="opt-group"><span class="label">${t('Qué palabras')}</span>
             <div class="seg" data-group="src">${Object.keys(SOURCES).map((k) => `<button type="button" class="seg-btn ${opt.src === k ? 'on' : ''}" data-v="${k}">${SOURCES[k]}</button>`).join('')}</div>
-            <div class="seg mt-s" data-group="size">${[10, 20, 50].map((n) => `<button type="button" class="seg-btn ${opt.size === n ? 'on' : ''}" data-v="${n}">${n} tarjetas</button>`).join('')}</div>
+            <div class="seg mt-s" data-group="size">${[10, 20, 50].map((n) => `<button type="button" class="seg-btn ${opt.size === n ? 'on' : ''}" data-v="${n}">${t('{n} tarjetas', { n })}</button>`).join('')}</div>
           </div>` : ''}
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="c-start">${H.icon('play')} ${free ? 'Empezar práctica' : (due.length + newToday ? `Empezar (${due.length + newToday} tarjetas)` : 'No hay tarjetas para hoy')}</button>
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="c-start">${H.icon('play')} ${free ? t('Empezar práctica') : (due.length + newToday ? H.tn(due.length + newToday, 'Empezar ({n} tarjeta)', 'Empezar ({n} tarjetas)') : t('No hay tarjetas para hoy'))}</button>
         </section>
         <aside class="card">
-          <h3>Para hoy</h3>
+          <h3>${t('Para hoy')}</h3>
           <div class="queue-summary mt-s">
-            <div class="qs-box"><b class="t3">${H.fmt(newToday)}</b><span>Nuevas</span></div>
-            <div class="qs-box"><b class="t1">${H.fmt(due.filter((id) => H.card(id).i < 1).length)}</b><span>Aprendiendo</span></div>
-            <div class="qs-box"><b class="t2">${H.fmt(due.filter((id) => H.card(id).i >= 1).length)}</b><span>Repasos</span></div>
+            <div class="qs-box"><b class="t3">${H.fmt(newToday)}</b><span>${t('Nuevas')}</span></div>
+            <div class="qs-box"><b class="t1">${H.fmt(due.filter((id) => H.card(id).i < 1).length)}</b><span>${t('Aprendiendo')}</span></div>
+            <div class="qs-box"><b class="t2">${H.fmt(due.filter((id) => H.card(id).i >= 1).length)}</b><span>${t('Repasos')}</span></div>
           </div>
-          <div class="note">${H.icon('info')}<div>Puedes aprender <b>${S.newPerDay}</b> palabras nuevas al día (has empezado ${H.todayLog().n} hoy). Quedan <b>${H.fmt(newAvail.length)}</b> palabras sin empezar en los niveles marcados. Cambia el límite en <a href="#/ajustes">Ajustes</a>.</div></div>
+          <div class="note">${H.icon('info')}<div>${t('Puedes aprender <b>{a}</b> palabras nuevas al día (has empezado {b} hoy). Quedan <b>{c}</b> palabras sin empezar en los niveles marcados. Cambia el límite en <a href="#/ajustes">Ajustes</a>.', { a: S.newPerDay, b: H.todayLog().n, c: H.fmt(newAvail.length) })}</div></div>
           <hr>
-          <h4>Atajos de teclado</h4>
+          <h4>${t('Atajos de teclado')}</h4>
           <div class="shortcuts mt-s">
-            <kbd>Espacio</kbd><span>Girar la tarjeta</span>
-            <kbd>1</kbd><span>Otra vez (no la sabía)</span>
-            <kbd>2</kbd><span>Difícil</span>
-            <kbd>3</kbd><span>Bien</span>
-            <kbd>4</kbd><span>Fácil</span>
-            <kbd>P</kbd><span>Escuchar la palabra</span>
+            <kbd>${t('Espacio')}</kbd><span>${t('Girar la tarjeta')}</span>
+            <kbd>1</kbd><span>${t('Otra vez (no la sabía)')}</span>
+            <kbd>2</kbd><span>${t('Difícil')}</span>
+            <kbd>3</kbd><span>${t('Bien')}</span>
+            <kbd>4</kbd><span>${t('Fácil')}</span>
+            <kbd>P</kbd><span>${t('Escuchar la palabra')}</span>
           </div>
           <hr>
-          <h4>¿Cómo funciona?</h4>
-          <p class="muted mt-s"><small>Cada palabra se programa según tu respuesta: si la recuerdas bien, el siguiente repaso se aleja (1 día, 3 días, 1 semana…); si fallas, vuelve enseguida. Así repasas justo antes de olvidarla. Una palabra cuenta como <b>aprendida</b> cuando su intervalo es de al menos 1 día, y como <b>dominada</b> a partir de 21 días.</small></p>
+          <h4>${t('¿Cómo funciona?')}</h4>
+          <p class="muted mt-s"><small>${t('Cada palabra se programa según tu respuesta: si la recuerdas bien, el siguiente repaso se aleja (1 día, 3 días, 1 semana…); si fallas, vuelve enseguida. Así repasas justo antes de olvidarla. Una palabra cuenta como <b>aprendida</b> cuando su intervalo es de al menos 1 día, y como <b>dominada</b> a partir de 21 días.')}</small></p>
         </aside>
       </div>`;
   }
@@ -116,16 +119,16 @@
       } else if (opt.src === 'learning') ids = H.sample(pool.filter((id) => ['learning', 'young'].includes(H.status(id))), opt.size);
       else ids = H.sample(pool.filter((id) => H.isLearned(id)), opt.size);
       if (!ids.length) {
-        H.toast(opt.src === 'hard' ? 'Aún no has fallado ninguna palabra en estos niveles.' : 'No hay palabras de ese tipo en los niveles marcados.', 'warn');
+        H.toast(opt.src === 'hard' ? t('Aún no has fallado ninguna palabra en estos niveles.') : t('No hay palabras de ese tipo en los niveles marcados.'), 'warn');
         return;
       }
-      newSession('free', ids.map((id) => ({ id, kind: 'rev' })), `Práctica libre · ${SOURCES[opt.src]}`);
+      newSession('free', ids.map((id) => ({ id, kind: 'rev' })), t('Práctica libre') + ' · ' + SOURCES[opt.src]);
       return;
     }
     const due = H.dueList();
     const nw = H.newCandidates(S.levels).slice(0, H.newLeftToday());
     if (!due.length && !nw.length) {
-      H.toast('¡Estás al día! Prueba la práctica libre o sube el límite de palabras nuevas.', 'good', 4500);
+      H.toast(t('¡Estás al día! Prueba la práctica libre o sube el límite de palabras nuevas.'), 'good', 4500);
       return;
     }
     const rev = due.map((id) => ({ id, kind: H.card(id).i >= 1 ? 'rev' : 'lrn' }));
@@ -135,7 +138,7 @@
     let ni = 0;
     rev.forEach((r, i) => { q.push(r); if (step && (i + 1) % step === 0 && ni < news.length) q.push(news[ni++]); });
     while (ni < news.length) q.push(news[ni++]);
-    newSession('srs', q, 'Repetición espaciada · ' + S.levels.map((l) => 'HSK ' + l).join(', '));
+    newSession('srs', q, t('Repetición espaciada') + ' · ' + S.levels.map((l) => 'HSK ' + l).join(', '));
   }
 
   /* ------------------------------------------------------------ tarjeta */
@@ -143,11 +146,11 @@
 
   function frontHTML(w) {
     const S = H.state.settings;
-    const hint = '<div class="face-hint">Pulsa espacio o haz clic para girar</div>';
+    const hint = `<div class="face-hint">${t('Pulsa espacio o haz clic para girar')}</div>`;
     const lv = H.levelBadge(w.lv);
     switch (sess.mode) {
-      case 'es': return `${lv}<div class="fc-es front">${H.esc(w.es)}</div><div class="fc-pos">${H.esc(H.posText(w))}</div>${hint}`;
-      case 'audio': return `${lv}${H.audioBtn(w.hz, { cls: 'big' })}<div class="muted">Escucha y recuerda el significado</div>${hint}`;
+      case 'es': return `${lv}<div class="fc-es front">${H.esc(w.m)}</div><div class="fc-pos">${H.esc(H.posText(w))}</div>${hint}`;
+      case 'audio': return `${lv}${H.audioBtn(w.hz, { cls: 'big' })}<div class="muted">${t('Escucha y recuerda el significado')}</div>${hint}`;
       case 'py': return `${lv}<div class="fc-py" style="font-size:40px">${H.pinyinHTML(w)}</div><div class="fc-pos">${H.esc(H.posText(w))}</div>${hint}`;
       default: return `${lv}<div class="fc-hz ${sizeCls(w)} ${H.hzFontClass()}" lang="zh-CN">${H.esc(w.hz)}</div>${S.showPinyinFront ? `<div class="fc-py">${H.pinyinHTML(w)}</div>` : ''}${hint}`;
     }
@@ -161,10 +164,10 @@
       return `<span><b>${c}</b>${H.esc(sy[i] || '')}${m ? ' · ' + H.esc(m.length > 22 ? m.slice(0, 21) + '…' : m) : ''}</span>`;
     }).join('') : '';
     return `${H.levelBadge(w.lv)}
-      <div class="corner">${H.audioBtn(w.hz)}${H.audioBtn(w.hz, { slow: true })}<button type="button" class="audio-btn" data-info="${w.id}" title="Ver ficha completa" aria-label="Ver ficha completa">${H.icon('info')}</button></div>
+      <div class="corner">${H.audioBtn(w.hz)}${H.audioBtn(w.hz, { slow: true })}<button type="button" class="audio-btn" data-info="${w.id}" title="${t('Ver ficha completa')}" aria-label="${t('Ver ficha completa')}">${H.icon('info')}</button></div>
       <div class="fc-hz ${sizeCls(w)} ${H.hzFontClass()}" lang="zh-CN">${H.hanziHTML(w)}</div>
       <div class="fc-py">${H.pinyinHTML(w)}</div>
-      <div class="fc-es">${H.esc(w.es)}</div>
+      <div class="fc-es">${H.esc(w.m)}</div>
       <div class="fc-pos">${H.esc(H.posText(w))}</div>
       ${parts ? `<div class="fc-chars">${parts}</div>` : ''}`;
   }
@@ -182,19 +185,19 @@
     root.innerHTML = `
       <div class="session">
         <div class="session-top">
-          <button type="button" class="btn btn-ghost btn-sm" id="c-exit">${H.icon('back')} Terminar</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="c-exit">${H.icon('back')} ${t('Terminar')}</button>
           <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${sess.done}"><i style="width:${H.pct(sess.done, total)}%"></i></div>
           ${sess.type === 'srs'
-            ? `<div class="counters"><span class="c-new" title="Nuevas">${cnt.new}</span><span class="c-lrn" title="Aprendiendo">${cnt.lrn}</span><span class="c-rev" title="Repasos">${cnt.rev}</span></div>`
+            ? `<div class="counters"><span class="c-new" title="${t('Nuevas')}">${cnt.new}</span><span class="c-lrn" title="${t('Aprendiendo')}">${cnt.lrn}</span><span class="c-rev" title="${t('Repasos')}">${cnt.rev}</span></div>`
             : `<div class="counters"><span>${sess.done + 1} / ${total}</span></div>`}
         </div>
         <div class="flash-wrap">
-          <div class="flashcard" id="fc" tabindex="0" role="button" aria-label="Tarjeta: pulsa para ver la respuesta">
+          <div class="flashcard" id="fc" tabindex="0" role="button" aria-label="${t('Tarjeta: pulsa para ver la respuesta')}">
             <div class="face front">${frontHTML(w)}</div>
             <div class="face back" aria-hidden="true">${backHTML(w)}</div>
           </div>
         </div>
-        <div class="answer-bar single" id="c-answer"><button type="button" class="btn btn-primary btn-lg" id="c-flip">Mostrar respuesta <kbd>Espacio</kbd></button></div>
+        <div class="answer-bar single" id="c-answer"><button type="button" class="btn btn-primary btn-lg" id="c-flip">${t('Mostrar respuesta')} <kbd>${t('Espacio')}</kbd></button></div>
         <p class="muted center mt-s"><small>${H.esc(sess.label)}</small></p>
       </div>`;
     if (sess.mode === 'audio') H.speak(w.hz);
@@ -216,7 +219,7 @@
       bar.innerHTML = RATE.map((l, i) => `<button type="button" class="rate r${i + 1}" data-q="${i + 1}">${l}<small>${H.ivlText(iv[i])}</small><kbd>${i + 1}</kbd></button>`).join('');
     } else {
       bar.className = 'answer-bar two';
-      bar.innerHTML = `<button type="button" class="rate r1" data-free="0">No lo sabía<small>volverá a salir</small><kbd>1</kbd></button><button type="button" class="rate r3" data-free="1">Lo sabía<small>siguiente</small><kbd>2</kbd></button>`;
+      bar.innerHTML = `<button type="button" class="rate r1" data-free="0">${t('No lo sabía')}<small>${t('volverá a salir')}</small><kbd>1</kbd></button><button type="button" class="rate r3" data-free="1">${t('Lo sabía')}<small>${t('siguiente')}</small><kbd>2</kbd></button>`;
     }
     if (H.state.settings.autoplay && sess.mode !== 'audio') H.speak(w.hz);
   }
@@ -265,19 +268,19 @@
       <div class="session">
         <section class="card summary-hero">
           <div class="big">${big}</div>
-          <h2>${sess.done ? 'Sesión completada' : 'Sesión terminada'}</h2>
+          <h2>${sess.done ? t('Sesión completada') : t('Sesión terminada')}</h2>
           <p class="muted">${H.esc(sess.label)}</p>
           <div class="summary-stats">
-            <div class="qs-box"><b>${H.fmt(sess.done)}</b><span>Respuestas</span></div>
-            <div class="qs-box"><b>${acc} %</b><span>Aciertos</span></div>
-            <div class="qs-box"><b>${H.fmt(sess.newSeen)}</b><span>Palabras nuevas</span></div>
-            <div class="qs-box"><b>${H.fmtDuration(secs)}</b><span>Tiempo</span></div>
+            <div class="qs-box"><b>${H.fmt(sess.done)}</b><span>${t('Respuestas')}</span></div>
+            <div class="qs-box"><b>${acc} %</b><span>${t('Aciertos')}</span></div>
+            <div class="qs-box"><b>${H.fmt(sess.newSeen)}</b><span>${t('Palabras nuevas')}</span></div>
+            <div class="qs-box"><b>${H.fmtDuration(secs)}</b><span>${t('Tiempo')}</span></div>
           </div>
-          ${failed.length ? `<h4 class="mb">Palabras que fallaste</h4><div class="mini-list mb">${failed.map((w) => `<button type="button" class="rel-chip" data-word="${w.id}"><b lang="zh-CN">${H.esc(w.hz)}</b><span>${H.esc(w.py)}</span><em>${H.esc(w.es.split(';')[0])}</em></button>`).join('')}</div>` : ''}
+          ${failed.length ? `<h4 class="mb">${t('Palabras que fallaste')}</h4><div class="mini-list mb">${failed.map((w) => `<button type="button" class="rel-chip" data-word="${w.id}"><b lang="zh-CN">${H.esc(w.hz)}</b><span>${H.esc(w.py)}</span><em>${H.esc(w.m.split(';')[0])}</em></button>`).join('')}</div>` : ''}
           <div class="row gap wrap" style="justify-content:center">
-            <button type="button" class="btn btn-primary" id="c-new">${H.icon('refresh')} Nueva sesión</button>
-            ${failed.length ? `<button type="button" class="btn btn-soft" id="c-failed">${H.icon('cards')} Practicar los fallos (${failed.length})</button>` : ''}
-            <a class="btn btn-ghost" href="#/analisis">${H.icon('chart')} Ver análisis</a>
+            <button type="button" class="btn btn-primary" id="c-new">${H.icon('refresh')} ${t('Nueva sesión')}</button>
+            ${failed.length ? `<button type="button" class="btn btn-soft" id="c-failed">${H.icon('cards')} ${t('Practicar los fallos ({n})', { n: failed.length })}</button>` : ''}
+            <a class="btn btn-ghost" href="#/analisis">${H.icon('chart')} ${t('Ver análisis')}</a>
           </div>
         </section>
       </div>`;
@@ -288,7 +291,7 @@
     if (!sess || (sess.finished && !e.target.closest('.summary-hero'))) { setupClick(e); return; }
     if (sess.finished) {
       if (e.target.closest('#c-new')) { sess = null; drawSetup(); return; }
-      if (e.target.closest('#c-failed')) { const ids = Array.from(sess.failed); newSession('free', H.shuffle(ids).map((id) => ({ id, kind: 'rev' })), 'Repaso de fallos'); return; }
+      if (e.target.closest('#c-failed')) { const ids = Array.from(sess.failed); newSession('free', H.shuffle(ids).map((id) => ({ id, kind: 'rev' })), t('Repaso de fallos')); return; }
       const wd = e.target.closest('[data-word]');
       if (wd) H.showWord(+wd.dataset.word);
       return;
@@ -323,7 +326,7 @@
   }
 
   H.view('tarjetas', {
-    title: 'Tarjetas',
+    title: t('Tarjetas'),
     render(el) {
       root = el;
       el.addEventListener('click', onClick);

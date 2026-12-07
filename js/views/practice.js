@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const H = window.H;
+  const t = H.t;
   let root = null;
   let quiz = null;
   let timerId = null;
@@ -9,16 +10,16 @@
   const SECS = 45;
 
   const MODES = {
-    mean: ['义', 'Significado', 'Ves el hanzi y eliges su significado.'],
-    hz: ['字', 'Reconocer hanzi', 'Ves el significado y eliges los caracteres.'],
-    listen: ['听', 'Comprensión auditiva', 'Escuchas una palabra y eliges su significado.'],
-    tone: ['声', 'Pinyin y tonos', 'Eliges el pinyin con los tonos correctos.'],
-    exam: ['考', 'Simulacro de examen', 'Audición, lectura y gramática con tiempo límite.']
+    mean: ['义', t('Significado'), t('Ves el hanzi y eliges su significado.')],
+    hz: ['字', t('Reconocer hanzi'), t('Ves el significado y eliges los caracteres.')],
+    listen: ['听', t('Comprensión auditiva'), t('Escuchas una palabra y eliges su significado.')],
+    tone: ['声', t('Pinyin y tonos'), t('Eliges el pinyin con los tonos correctos.')],
+    exam: ['考', t('Simulacro de examen'), t('Audición, lectura y gramática con tiempo límite.')]
   };
-  const SRC = { level: 'Solo este nivel', cum: 'Acumulado', learned: 'Mis palabras aprendidas' };
-  const KIND_LABEL = { mean: 'Lectura', hz: 'Lectura', listen: 'Audición', tone: 'Pinyin', gram: 'Gramática' };
+  const SRC = { level: t('Solo este nivel'), cum: t('Acumulado'), learned: t('Mis palabras aprendidas') };
+  const KIND_LABEL = { mean: t('Lectura'), hz: t('Lectura'), listen: t('Audición'), tone: t('Pinyin'), gram: t('Gramática') };
 
-  const shortEs = (s) => { s = String(s); return s.length > 70 ? s.slice(0, 68) + '…' : s; };
+  const short = (s) => { s = String(s); return s.length > 70 ? s.slice(0, 68) + '…' : s; };
 
   function wordPool() {
     const lv = opt.lv;
@@ -33,12 +34,12 @@
       const opts = H.shuffle([right].concat(H.toneVariants(w, 3)));
       return { kind, w, say: w.hz, options: opts.map((o) => ({ html: H.esc(o), ok: o === right })) };
     }
-    const key = kind === 'hz' ? 'hz' : 'es';
+    const key = kind === 'hz' ? 'hz' : 'm';
     const ds = H.distractors(w, 3, key);
     const all = H.shuffle([w].concat(ds));
     return {
       kind, w, say: w.hz,
-      options: all.map((x) => ({ html: key === 'hz' ? `<span class="zh-big ${H.hzFontClass()}" lang="zh-CN">${H.esc(x.hz)}</span>` : H.esc(shortEs(x.es)), ok: x.id === w.id }))
+      options: all.map((x) => ({ html: key === 'hz' ? `<span class="zh-big ${H.hzFontClass()}" lang="zh-CN">${H.esc(x.hz)}</span>` : H.esc(short(x.m)), ok: x.id === w.id }))
     };
   }
   function makeGramQ(g, q) {
@@ -49,7 +50,7 @@
   function build() {
     const pool = wordPool();
     if (pool.length < 4) {
-      H.toast(opt.src === 'learned' ? 'Necesitas al menos 4 palabras aprendidas en estos niveles. Prueba con «Solo este nivel».' : 'No hay suficientes palabras.', 'warn', 5000);
+      H.toast(opt.src === 'learned' ? t('Necesitas al menos 4 palabras aprendidas en estos niveles. Prueba con «Solo este nivel».') : t('No hay suficientes palabras.'), 'warn', 5000);
       return null;
     }
     const n = opt.n;
@@ -81,21 +82,21 @@
       </div>
       <div class="grid two mt">
         <section class="card">
-          <div class="opt-group"><span class="label">Nivel</span><div id="p-lv">${H.levelSeg(opt.lv)}</div></div>
-          <div class="opt-group"><span class="label">Palabras</span>
-            <div class="seg" data-group="src">${Object.keys(SRC).map((k) => `<button type="button" class="seg-btn ${opt.src === k ? 'on' : ''}" data-v="${k}">${k === 'cum' ? `Acumulado (HSK 1–${opt.lv})` : SRC[k]}</button>`).join('')}</div>
+          <div class="opt-group"><span class="label">${t('Nivel')}</span><div id="p-lv">${H.levelSeg(opt.lv)}</div></div>
+          <div class="opt-group"><span class="label">${t('Palabras')}</span>
+            <div class="seg" data-group="src">${Object.keys(SRC).map((k) => `<button type="button" class="seg-btn ${opt.src === k ? 'on' : ''}" data-v="${k}">${k === 'cum' ? t('Acumulado (HSK 1–{lv})', { lv: opt.lv }) : SRC[k]}</button>`).join('')}</div>
           </div>
-          <div class="opt-group"><span class="label">Número de preguntas</span>
+          <div class="opt-group"><span class="label">${t('Número de preguntas')}</span>
             <div class="seg" data-group="n">${[10, 20, 30].map((n) => `<button type="button" class="seg-btn ${opt.n === n ? 'on' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
           </div>
-          ${opt.mode === 'exam' ? `<div class="note mb">${H.icon('info')}<div>Simulacro orientativo: 40 % audición, 40 % lectura y 20 % gramática, con ${SECS} s por pregunta. <b>No reproduce el formato oficial</b> del examen; sirve para medir tu dominio del vocabulario y la gramática del nivel. Referencia para aprobar: 60 %.</div></div>` : ''}
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="p-start">${H.icon('play')} Empezar</button>
+          ${opt.mode === 'exam' ? `<div class="note mb">${H.icon('info')}<div>${t('Simulacro orientativo: 40 % audición, 40 % lectura y 20 % gramática, con {s} s por pregunta. <b>No reproduce el formato oficial</b> del examen; sirve para medir tu dominio del vocabulario y la gramática del nivel. Referencia para aprobar: 60 %.', { s: SECS })}</div></div>` : ''}
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="p-start">${H.icon('play')} ${t('Empezar')}</button>
         </section>
         <section class="card">
-          <div class="card-head"><h3>Últimos resultados</h3></div>
-          ${hist.length ? `<table class="hsk-table"><thead><tr><th>Fecha</th><th>Modo</th><th>Nivel</th><th class="num">Resultado</th></tr></thead><tbody>
-            ${hist.map((h) => `<tr><td>${new Date(h.ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</td><td>${H.esc((MODES[h.mode] || ['', h.mode])[1])}</td><td>${H.levelBadge(h.lv)}</td><td class="num"><b>${H.pct(h.ok, h.n)} %</b> <span class="muted">(${h.ok}/${h.n})</span></td></tr>`).join('')}
-          </tbody></table>` : '<div class="empty"><div class="big">考</div><p>Aún no has hecho ninguna práctica. ¡Empieza por un modo de arriba!</p></div>'}
+          <div class="card-head"><h3>${t('Últimos resultados')}</h3></div>
+          ${hist.length ? `<table class="hsk-table"><thead><tr><th>${t('Fecha')}</th><th>${t('Modo')}</th><th>${t('Nivel')}</th><th class="num">${t('Resultado')}</th></tr></thead><tbody>
+            ${hist.map((h) => `<tr><td>${H.date(h.ts, { day: 'numeric', month: 'short' })}</td><td>${H.esc((MODES[h.mode] || ['', h.mode])[1])}</td><td>${H.levelBadge(h.lv)}</td><td class="num"><b>${H.pct(h.ok, h.n)} %</b> <span class="muted">(${h.ok}/${h.n})</span></td></tr>`).join('')}
+          </tbody></table>` : `<div class="empty"><div class="big">考</div><p>${t('Aún no has hecho ninguna práctica. ¡Empieza por un modo de arriba!')}</p></div>`}
         </section>
       </div>`;
   }
@@ -111,11 +112,11 @@
   function promptHTML(q) {
     const w = q.w;
     switch (q.kind) {
-      case 'mean': return `<div class="prompt-label">¿Qué significa?</div><div class="q-hz ${H.hzFontClass()}" lang="zh-CN">${H.esc(w.hz)}</div>${H.state.settings.showPinyinFront ? `<div class="fc-py">${H.pinyinHTML(w)}</div>` : ''}`;
-      case 'hz': return `<div class="prompt-label">¿Cómo se escribe?</div><div class="q-es">${H.esc(shortEs(w.es))}</div><div class="fc-pos">${H.esc(H.posText(w))}</div>`;
-      case 'listen': return `<div class="prompt-label">Escucha y elige el significado</div><div class="row gap">${H.audioBtn(w.hz, { cls: 'big' })}${H.audioBtn(w.hz, { slow: true })}</div><div class="muted"><small>Pulsa <kbd>R</kbd> para repetir</small></div>`;
-      case 'tone': return `<div class="prompt-label">Elige el pinyin correcto</div><div class="q-hz ${H.hzFontClass()}" lang="zh-CN">${H.esc(w.hz)}</div><div class="muted">${H.esc(shortEs(w.es))}</div>`;
-      case 'gram': return `<div class="prompt-label">Completa la frase</div><div class="q-sent" lang="zh-CN">${H.esc(q.q.q).replace('___', '<span class="ex-q"><span class="blank">　</span></span>')}</div>`;
+      case 'mean': return `<div class="prompt-label">${t('¿Qué significa?')}</div><div class="q-hz ${H.hzFontClass()}" lang="zh-CN">${H.esc(w.hz)}</div>${H.state.settings.showPinyinFront ? `<div class="fc-py">${H.pinyinHTML(w)}</div>` : ''}`;
+      case 'hz': return `<div class="prompt-label">${t('¿Cómo se escribe?')}</div><div class="q-es">${H.esc(short(w.m))}</div><div class="fc-pos">${H.esc(H.posText(w))}</div>`;
+      case 'listen': return `<div class="prompt-label">${t('Escucha y elige el significado')}</div><div class="row gap">${H.audioBtn(w.hz, { cls: 'big' })}${H.audioBtn(w.hz, { slow: true })}</div><div class="muted"><small>${t('Pulsa <kbd>R</kbd> para repetir')}</small></div>`;
+      case 'tone': return `<div class="prompt-label">${t('Elige el pinyin correcto')}</div><div class="q-hz ${H.hzFontClass()}" lang="zh-CN">${H.esc(w.hz)}</div><div class="muted">${H.esc(short(w.m))}</div>`;
+      case 'gram': return `<div class="prompt-label">${t('Completa la frase')}</div><div class="q-sent" lang="zh-CN">${H.esc(q.q.q).replace('___', '<span class="ex-q"><span class="blank">　</span></span>')}</div>`;
     }
     return '';
   }
@@ -131,7 +132,7 @@
     root.innerHTML = `
       <div class="quiz">
         <div class="session-top">
-          <button type="button" class="btn btn-ghost btn-sm" id="p-exit">${H.icon('back')} Salir</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="p-exit">${H.icon('back')} ${t('Salir')}</button>
           <div class="progress"><i style="width:${H.pct(quiz.i, n)}%"></i></div>
           <div class="counters"><span>${quiz.i + 1} / ${n}</span>${exam ? `<span class="timer" id="p-timer">${H.icon('clock')} <span>${SECS}</span> s</span>` : ''}</div>
         </div>
@@ -140,15 +141,15 @@
           ${promptHTML(q)}
         </section>
         <div class="quiz-opts">${q.options.map((o, k) => `<button type="button" class="qopt" data-k="${k}"><kbd>${k + 1}</kbd><span>${o.html}</span></button>`).join('')}</div>
-        <div class="quiz-foot"><div class="quiz-reveal" id="p-reveal"></div><button type="button" class="btn btn-primary" id="p-next" hidden>${quiz.i + 1 < n ? 'Siguiente' : 'Ver resultado'} ${H.icon('arrow')} <kbd>Intro</kbd></button></div>
+        <div class="quiz-foot"><div class="quiz-reveal" id="p-reveal"></div><button type="button" class="btn btn-primary" id="p-next" hidden>${quiz.i + 1 < n ? t('Siguiente') : t('Ver resultado')} ${H.icon('arrow')} <kbd>${t('Intro')}</kbd></button></div>
       </div>`;
     if (q.kind === 'listen') H.speak(q.w.hz);
     if (exam) {
       let left = SECS;
       timerId = setInterval(() => {
         left--;
-        const t = H.$('#p-timer', root);
-        if (t) { t.querySelector('span').textContent = left; t.classList.toggle('low', left <= 10); }
+        const tm = H.$('#p-timer', root);
+        if (tm) { tm.querySelector('span').textContent = left; tm.classList.toggle('low', left <= 10); }
         if (left <= 0) { clearInterval(timerId); answer(-1); }
       }, 1000);
     }
@@ -166,12 +167,13 @@
     H.recordAnswer(q.w ? q.w.id : null, ok, secs);
     H.$$('.qopt', root).forEach((b, i) => { b.disabled = true; if (q.options[i].ok) b.classList.add('right'); else if (i === k) b.classList.add('wrong'); });
     const rev = H.$('#p-reveal', root);
+    const timeout = k < 0 ? `<span class="tag">${t('Tiempo agotado')}</span>` : '';
     if (q.w) {
-      rev.innerHTML = `${k < 0 ? '<span class="tag">Tiempo agotado</span>' : ''}<b class="${H.hzFontClass()}" lang="zh-CN">${H.hanziHTML(q.w)}</b><span>${H.pinyinHTML(q.w)}</span><span class="muted">${H.esc(shortEs(q.w.es))}</span>${H.audioBtn(q.w.hz)}`;
+      rev.innerHTML = `${timeout}<b class="${H.hzFontClass()}" lang="zh-CN">${H.hanziHTML(q.w)}</b><span>${H.pinyinHTML(q.w)}</span><span class="muted">${H.esc(short(q.w.m))}</span>${H.audioBtn(q.w.hz)}`;
       if (q.kind !== 'listen' && H.state.settings.autoplay) H.speak(q.w.hz);
     } else {
       const s = q.q.q.replace('___', q.q.o[q.q.a]);
-      rev.innerHTML = `${k < 0 ? '<span class="tag">Tiempo agotado</span>' : ''}<b lang="zh-CN" style="font-size:17px">${H.esc(s)}</b><span class="muted">${H.esc(q.q.es)}</span>${H.audioBtn(q.say)}`;
+      rev.innerHTML = `${timeout}<b lang="zh-CN" style="font-size:17px">${H.esc(s)}</b><span class="muted">${H.esc(q.q.es)}</span>${H.audioBtn(q.say)}`;
       const blank = H.$('.blank', root); if (blank) blank.textContent = q.q.o[q.q.a];
     }
     const nx = H.$('#p-next', root); nx.hidden = false; nx.focus();
@@ -193,7 +195,7 @@
     if (exam) {
       const by = {};
       quiz.answers.forEach((a) => { const k = KIND_LABEL[a.q.kind]; by[k] = by[k] || [0, 0]; by[k][1]++; if (a.ok) by[k][0]++; });
-      breakdown = `<div class="summary-stats">${Object.keys(by).map((k) => `<div class="qs-box"><b>${H.pct(by[k][0], by[k][1])} %</b><span>${k} (${by[k][0]}/${by[k][1]})</span></div>`).join('')}<div class="qs-box"><b>${H.fmtDuration((Date.now() - quiz.t0) / 1000)}</b><span>Tiempo total</span></div></div>`;
+      breakdown = `<div class="summary-stats">${Object.keys(by).map((k) => `<div class="qs-box"><b>${H.pct(by[k][0], by[k][1])} %</b><span>${k} (${by[k][0]}/${by[k][1]})</span></div>`).join('')}<div class="qs-box"><b>${H.fmtDuration((Date.now() - quiz.t0) / 1000)}</b><span>${t('Tiempo total')}</span></div></div>`;
     }
     const wrongWords = wrong.filter((a) => a.q.w).map((a) => a.q.w);
     root.innerHTML = `
@@ -201,18 +203,18 @@
         <section class="card summary-hero">
           <div class="prompt-label muted">${H.esc(MODES[quiz.mode][1])} · HSK ${quiz.lv}</div>
           <div class="result-score ${exam ? (pass ? 'pass' : 'fail') : ''}">${pct} %</div>
-          <p class="muted mt-s">${quiz.ok} de ${n} respuestas correctas${exam ? ` · ${pass ? '¡Aprobado! (referencia: 60 %)' : 'Aún no llegas al 60 % de referencia. ¡Sigue practicando!'}` : ''}</p>
+          <p class="muted mt-s">${t('{ok} de {n} respuestas correctas', { ok: quiz.ok, n })}${exam ? ' · ' + (pass ? t('¡Aprobado! (referencia: 60 %)') : t('Aún no llegas al 60 % de referencia. ¡Sigue practicando!')) : ''}</p>
           ${breakdown}
           <div class="row gap wrap" style="justify-content:center">
-            <button type="button" class="btn btn-primary" id="p-again">${H.icon('refresh')} Repetir</button>
-            ${wrongWords.length ? `<button type="button" class="btn btn-soft" id="p-drill">${H.icon('cards')} Repasar fallos en tarjetas (${wrongWords.length})</button>` : ''}
-            <button type="button" class="btn btn-ghost" id="p-setup">Cambiar modo</button>
+            <button type="button" class="btn btn-primary" id="p-again">${H.icon('refresh')} ${t('Repetir')}</button>
+            ${wrongWords.length ? `<button type="button" class="btn btn-soft" id="p-drill">${H.icon('cards')} ${t('Repasar fallos en tarjetas ({n})', { n: wrongWords.length })}</button>` : ''}
+            <button type="button" class="btn btn-ghost" id="p-setup">${t('Cambiar modo')}</button>
           </div>
         </section>
-        ${wrong.length ? `<div class="section-title"><h3>Fallos</h3><span class="muted">${wrong.length}</span></div>
+        ${wrong.length ? `<div class="section-title"><h3>${t('Fallos')}</h3><span class="muted">${wrong.length}</span></div>
           <div class="mistakes">${wrong.map((a) => a.q.w
-            ? `<button type="button" class="mistake" data-word="${a.q.w.id}"><b class="${H.hzFontClass()}" lang="zh-CN">${H.esc(a.q.w.hz)}</b><span>${H.pinyinHTML(a.q.w)}</span><span>${H.esc(shortEs(a.q.w.es))}</span>${H.levelBadge(a.q.w.lv)}</button>`
-            : `<a class="mistake" href="#/gramatica/${a.q.g.id}"><b lang="zh-CN" style="font-size:17px">${H.esc(a.q.q.q.replace('___', a.q.q.o[a.q.q.a]))}</b><span></span><span>${H.esc(a.q.g.title)}</span><span class="tag">Gramática</span></a>`).join('')}</div>` : ''}
+            ? `<button type="button" class="mistake" data-word="${a.q.w.id}"><b class="${H.hzFontClass()}" lang="zh-CN">${H.esc(a.q.w.hz)}</b><span>${H.pinyinHTML(a.q.w)}</span><span>${H.esc(short(a.q.w.m))}</span>${H.levelBadge(a.q.w.lv)}</button>`
+            : `<a class="mistake" href="#/gramatica/${a.q.g.id}"><b lang="zh-CN" style="font-size:17px">${H.esc(a.q.q.q.replace('___', a.q.q.o[a.q.q.a]))}</b><span></span><span>${H.esc(a.q.g.title)}</span><span class="tag">${t('Gramática')}</span></a>`).join('')}</div>` : ''}
       </div>`;
     quiz.done = true;
     quiz.wrongIds = wrongWords.map((w) => w.id);
@@ -236,7 +238,7 @@
     if (quiz.done) {
       if (e.target.closest('#p-again')) { quiz = null; start(); return; }
       if (e.target.closest('#p-setup')) { quiz = null; drawSetup(); return; }
-      if (e.target.closest('#p-drill')) { H.startCustomSession(quiz.wrongIds, 'Fallos de la práctica'); return; }
+      if (e.target.closest('#p-drill')) { H.startCustomSession(quiz.wrongIds, t('Fallos de la práctica')); return; }
       const m = e.target.closest('[data-word]');
       if (m) H.showWord(+m.dataset.word);
       return;
@@ -252,7 +254,7 @@
   }
 
   H.view('practica', {
-    title: 'Práctica y examen',
+    title: t('Práctica y examen'),
     render(el) {
       root = el;
       quiz = null;

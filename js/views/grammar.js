@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const H = window.H;
+  const t = H.t;
   const G = window.HSK_GRAMMAR || [];
   const byId = new Map(G.map((g) => [g.id, g]));
   let filterLv = 0;
@@ -17,14 +18,14 @@
       <section class="card toolbar">
         <div id="g-lv">${H.levelSeg(filterLv, { all: true })}</div>
         <div class="grow"></div>
-        <div class="row gap"><span class="muted">Completados</span><b>${doneAll} / ${G.length}</b></div>
+        <div class="row gap"><span class="muted">${t('Completados')}</span><b>${doneAll} / ${G.length}</b></div>
       </section>
-      <p class="muted mt-s"><small>Selección de estructuras clave de cada nivel según el programa oficial del HSK 3.0. Cada punto incluye explicación, ejemplos con audio y ejercicios.</small></p>
+      <p class="muted mt-s"><small>${t('Selección de estructuras clave de cada nivel según el programa oficial del HSK 3.0. Cada punto incluye explicación, ejemplos con audio y ejercicios.')}</small></p>
       ${H.LEVELS.filter((l) => !filterLv || l === filterLv).map((l) => {
         const pts = list.filter((g) => g.lv === l);
         if (!pts.length) return '';
         const d = pts.filter((g) => st[g.id] && st[g.id].done).length;
-        return `<div class="section-title"><h3>${H.levelBadge(l)} &nbsp;Gramática HSK ${l}</h3><span class="muted">${d} / ${pts.length} completados</span></div>
+        return `<div class="section-title"><h3>${H.levelBadge(l)} &nbsp;${t('Gramática HSK {lv}', { lv: l })}</h3><span class="muted">${t('{d} / {n} completados', { d, n: pts.length })}</span></div>
           <div class="gram-grid">${pts.map((g) => {
             const r = st[g.id];
             return `<a class="card gram-card" href="#/gramatica/${g.id}">
@@ -50,15 +51,15 @@
     el.innerHTML = `
       <div class="gram-detail">
         <div class="row between wrap gap mb">
-          <a class="btn btn-ghost btn-sm" href="#/gramatica">${H.icon('back')} Todos los puntos</a>
+          <a class="btn btn-ghost btn-sm" href="#/gramatica">${H.icon('back')} ${t('Todos los puntos')}</a>
           <div class="row gap">
-            ${prev ? `<a class="btn btn-ghost btn-sm" href="#/gramatica/${prev.id}" title="${H.esc(prev.title)}">${H.icon('back')} Anterior</a>` : ''}
-            ${next ? `<a class="btn btn-ghost btn-sm" href="#/gramatica/${next.id}" title="${H.esc(next.title)}">Siguiente ${H.icon('arrow')}</a>` : ''}
+            ${prev ? `<a class="btn btn-ghost btn-sm" href="#/gramatica/${prev.id}" title="${H.esc(prev.title)}">${H.icon('back')} ${t('Anterior')}</a>` : ''}
+            ${next ? `<a class="btn btn-ghost btn-sm" href="#/gramatica/${next.id}" title="${H.esc(next.title)}">${t('Siguiente')} ${H.icon('arrow')}</a>` : ''}
           </div>
         </div>
         <section class="card">
           <div class="gd-head">
-            <div class="row gap">${H.levelBadge(g.lv)}<span class="muted"><small>Punto ${idx + 1} de ${G.length}</small></span></div>
+            <div class="row gap">${H.levelBadge(g.lv)}<span class="muted"><small>${t('Punto {i} de {n}', { i: idx + 1, n: G.length })}</small></span></div>
             <div class="gd-zh" lang="zh-CN">${H.esc(g.zh)}</div>
             <h2>${H.esc(g.title)}</h2>
           </div>
@@ -66,16 +67,16 @@
           <div class="structure">${g.st.map((s) => `<div lang="zh-CN">${H.esc(s)}</div>`).join('')}</div>
         </section>
 
-        <div class="section-title"><h3>Ejemplos</h3><span class="muted"><small>Pulsa el altavoz para escucharlos</small></span></div>
+        <div class="section-title"><h3>${t('Ejemplos')}</h3><span class="muted"><small>${t('Pulsa el altavoz para escucharlos')}</small></span></div>
         <div class="examples">
-          ${g.ex.map(([zh, py, es]) => `<div class="ex">
+          ${g.ex.map(([zh, py, tr]) => `<div class="ex">
             <div class="row gap">${H.audioBtn(speakable(zh))}${H.audioBtn(speakable(zh), { slow: true })}</div>
-            <div><div class="ex-zh" lang="zh-CN">${H.esc(zh)}</div><div class="ex-py">${H.esc(py)}</div><div class="ex-es">${H.esc(es)}</div></div>
+            <div><div class="ex-zh" lang="zh-CN">${H.esc(zh)}</div><div class="ex-py">${H.esc(py)}</div><div class="ex-es">${H.esc(tr)}</div></div>
           </div>`).join('')}
         </div>
         ${g.tip ? `<div class="tip mt">${H.icon('star')}<div>${g.tip}</div></div>` : ''}
 
-        <div class="section-title"><h3>Ejercicios</h3><button class="btn btn-ghost btn-sm" id="g-reset">${H.icon('refresh')} Repetir</button></div>
+        <div class="section-title"><h3>${t('Ejercicios')}</h3><button class="btn btn-ghost btn-sm" id="g-reset">${H.icon('refresh')} ${t('Repetir')}</button></div>
         <div id="g-ex"></div>
         <div id="g-score"></div>
       </div>`;
@@ -96,11 +97,11 @@
           </div>`;
         }
         let toks = ex.w.map((w, k) => ({ w, k }));
-        for (let t = 0; t < 8; t++) { toks = H.shuffle(toks); if (toks.map((x) => x.w).join('') !== ex.w.join('')) break; }
+        for (let n = 0; n < 8; n++) { toks = H.shuffle(toks); if (toks.map((x) => x.w).join('') !== ex.w.join('')) break; }
         return `<div class="exercise" data-i="${i}">
-          <div class="ex-q">${i + 1}. Ordena la frase</div>
+          <div class="ex-q">${i + 1}. ${t('Ordena la frase')}</div>
           <div class="ex-tr">${H.esc(ex.es)}</div>
-          <div class="order-line" lang="zh-CN"></div>
+          <div class="order-line" lang="zh-CN" data-empty="${H.esc(t('Toca las palabras en el orden correcto'))}"></div>
           <div class="order-bank" lang="zh-CN">${toks.map(({ w, k }) => `<button type="button" class="tok" data-k="${k}">${H.esc(w)}</button>`).join('')}</div>
           <div class="ex-feedback"></div>
         </div>`;
@@ -111,7 +112,7 @@
       const fb = H.$('.ex-feedback', exEl);
       const s = sentenceOf(ex);
       fb.className = 'ex-feedback show ' + (ok ? 'good' : 'bad');
-      fb.innerHTML = `<b>${ok ? '¡Correcto!' : 'No es correcto. La respuesta es:'}</b>
+      fb.innerHTML = `<b>${ok ? t('¡Correcto!') : t('No es correcto. La respuesta es:')}</b>
         <div class="sol"><span lang="zh-CN">${H.esc(s)}</span>${H.audioBtn(speakable(s))}</div>
         <div class="sol-es">${H.esc(ex.es)}</div>`;
     }
@@ -126,8 +127,8 @@
       H.updateChrome();
       const perfect = ok === n;
       H.$('#g-score', el).innerHTML = `<div class="score-banner" style="${perfect ? '' : 'background:var(--warn-soft);color:var(--warn-ink)'}">
-        <span>${perfect ? '¡Perfecto! ' : ''}Has acertado ${ok} de ${n}.</span>
-        ${next ? `<a class="btn btn-primary btn-sm" href="#/gramatica/${next.id}">Siguiente punto ${H.icon('arrow')}</a>` : `<a class="btn btn-primary btn-sm" href="#/gramatica">Volver a la lista</a>`}
+        <span>${perfect ? t('¡Perfecto!') + ' ' : ''}${t('Has acertado {ok} de {n}.', { ok, n })}</span>
+        ${next ? `<a class="btn btn-primary btn-sm" href="#/gramatica/${next.id}">${t('Siguiente punto')} ${H.icon('arrow')}</a>` : `<a class="btn btn-primary btn-sm" href="#/gramatica">${t('Volver a la lista')}</a>`}
       </div>`;
     }
 
@@ -155,11 +156,11 @@
         const line = H.$('.order-line', exEl), bank = H.$('.order-bank', exEl);
         if (tok.parentElement === bank) line.appendChild(tok); else bank.appendChild(tok);
         if (!bank.children.length) {
-          const got = H.$$('.tok', line).map((t) => t.textContent).join('');
+          const got = H.$$('.tok', line).map((x) => x.textContent).join('');
           const okList = [ex.w].concat(ex.alt || []).map((a) => a.join(''));
           const ok = okList.includes(got);
           results[i] = ok;
-          H.$$('.tok', line).forEach((t) => { t.disabled = true; });
+          H.$$('.tok', line).forEach((x) => { x.disabled = true; });
           line.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
           line.style.borderStyle = 'solid';
           feedback(exEl, ok, ex);
@@ -172,7 +173,7 @@
   }
 
   H.view('gramatica', {
-    title: 'Gramática',
+    title: t('Gramática'),
     render(el, args) {
       const g = args && args[0] ? byId.get(args[0]) : null;
       if (g) detailView(el, g); else listView(el);
